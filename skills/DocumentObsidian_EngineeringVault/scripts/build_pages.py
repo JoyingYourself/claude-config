@@ -170,9 +170,17 @@ def extract_function_line(src: Path) -> str:
             if s.startswith("#") and not s.startswith("#!"):
                 return s.lstrip("# ").split("用法")[0].strip()[:120]
 
+    # ★ 2026-09-18 加固:结构化配置(.json/.toml/.yaml…)首行是 `{` / `[` / `key:`,
+    #   不是「功能描述」⇒ **不取,留空**(规格 §3.3② 禁编造「取不到就留空」)。
+    #   依据:全库 237 页曾被渲染成 `> **功能**:{`。
+    if src.suffix.lower() in {".json", ".toml", ".yaml", ".yml", ".ini", ".cfg"}:
+        return ""
+
     for line in text.splitlines():
         s = line.strip().lstrip("# ").strip()
         if not s or s.startswith(("---", ">", "|", "```", "[", "#")):
+            continue
+        if s in ("{", "}", "[", "]", "(", ")", '"'):      # 结构化符号兜底
             continue
         return s[:120]
     return ""

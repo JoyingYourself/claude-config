@@ -327,3 +327,31 @@ def test_build_pages_delegates_to_shared_module(bp):
     u2 = bp._ou.open_uri("/Users/x/中邮/a.py")
     assert u1 == u2
     assert "%2F" in u1, "工程型页也须全编码(此前为半编码,是混排根因)"
+
+
+# ------------------------------------------------------------ §3.3② 功能句禁编造
+# 2026-09-18:全库 237 页曾被渲染成 `> **功能**:{`(JSON 首行被当功能描述)
+
+def test_json_never_yields_brace_as_function(bp, tmp_path: Path):
+    f = tmp_path / "c.json"
+    f.write_text('{\n  "a": 1\n}\n', encoding="utf-8")
+    assert bp.extract_function_line(f) == ""
+
+
+def test_yaml_toml_also_blank(bp, tmp_path: Path):
+    for name, body in [("a.yaml", "key: value\n"), ("b.toml", "[section]\nx = 1\n")]:
+        f = tmp_path / name
+        f.write_text(body, encoding="utf-8")
+        assert bp.extract_function_line(f) == "", f"{name} 不应取到功能句"
+
+
+def test_py_docstring_still_extracted(bp, tmp_path: Path):
+    f = tmp_path / "m.py"
+    f.write_text('"""跑批工具。"""\nprint(1)\n', encoding="utf-8")
+    assert "跑批工具" in bp.extract_function_line(f)
+
+
+def test_sh_head_comment_still_extracted(bp, tmp_path: Path):
+    f = tmp_path / "m.sh"
+    f.write_text("#!/bin/bash\n# 启动脚本\nset -e\n", encoding="utf-8")
+    assert "启动脚本" in bp.extract_function_line(f)
