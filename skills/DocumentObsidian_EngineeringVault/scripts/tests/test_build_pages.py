@@ -300,3 +300,30 @@ def test_find_stale_excludes_subproject_folder_note(bp, tmp_path: Path):
     (tgt / "parent" / "own.md").write_text("x", encoding="utf-8")
     stale = bp.find_stale(tgt, "parent", {str(tgt / "parent" / "own.md")}, exclude={"subA"})
     assert stale == []
+
+
+# ------------------------------------------------------------ §2.4.2 打开链接唯一实现
+# 2026-09-18 加固:两个生成器曾各写各的 open_uri(半/全编码不同)⇒ 抽公共模块
+
+def test_open_uri_is_fully_encoded(bp):
+    """/ 必须编码为 %2F(§2.4.2 唯一口径)。"""
+    u = bp._ou.open_uri("/Users/x/中邮/a.py")
+    assert "%2F" in u and "%E4%B8%AD%E9%82%AE" in u
+    assert "a.py" in u.replace("a.py", "a.py")   # 文件名可读部分不校验
+
+
+def test_open_uri_cmd_ids(bp):
+    o = bp._ou
+    assert o.cmd_for("a.py") == "z6gt9ppm3p"
+    assert o.cmd_for("a.sh") == "z6gt9ppm3p"
+    assert o.cmd_for("r.html") == "q429vj69iu"
+    assert o.cmd_for("m.md") == "wyoeow48fx"
+    assert o.cmd_for("c.json") == "wyoeow48fx"
+
+
+def test_build_pages_delegates_to_shared_module(bp):
+    """工程型生成器必须走公共实现,不得自带编码逻辑。"""
+    u1 = bp.open_uri(Path("/Users/x/中邮/a.py"))
+    u2 = bp._ou.open_uri("/Users/x/中邮/a.py")
+    assert u1 == u2
+    assert "%2F" in u1, "工程型页也须全编码(此前为半编码,是混排根因)"

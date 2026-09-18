@@ -25,6 +25,8 @@ import sys
 import urllib.parse
 from pathlib import Path
 
+import open_uri as _ou  # ★ §2.4.2 唯一实现,勿另写
+
 # ---------------------------------------------------------------- 规格常量
 
 # §3.2 ✅ 建页
@@ -138,7 +140,8 @@ MIRROR_FENCE = "```EmbedRelativeTo"
 # ---------------------------------------------------------------- 工具
 
 def cmd_for(name: str) -> str:
-    return CMD_SCRIPT if Path(name).suffix.lower() in SCRIPT_EXTS else CMD_EDITOR
+    # ★ 2026-09-18 加固:统一走 open_uri 模块(§2.4.2 唯一口径),本处不再自带逻辑
+    return _ou.cmd_for(name)
 
 
 def label_for(name: str) -> str:
@@ -146,12 +149,8 @@ def label_for(name: str) -> str:
 
 
 def open_uri(src: Path) -> str:
-    """shell-commands 打开链接(路径须 percent-encode)。"""
-    quoted = urllib.parse.quote(str(src))
-    return (
-        f"obsidian://shell-commands/?vault={VAULT}"
-        f"&execute={cmd_for(src.name)}&_asset_path={quoted}"
-    )
+    """★ 2026-09-18 加固:委托 open_uri 模块 —— **全编码**,与生成器/手册/样板同口径(§2.4.2)。"""
+    return _ou.open_uri(str(src), VAULT)
 
 
 def extract_function_line(src: Path) -> str:
