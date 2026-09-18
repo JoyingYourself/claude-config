@@ -289,3 +289,14 @@ def test_find_stale_excludes_subproject_pages(bp, tmp_path: Path):
 
     stale = bp.find_stale(tgt, "parent", {str(own)}, exclude={"subA"})
     assert stale == [str(tgt / "parent" / "subB" / "b.md")]
+
+
+def test_find_stale_excludes_subproject_folder_note(bp, tmp_path: Path):
+    """被排除子项目的 folder-note 同级页(`<sub>.md`)也不得报残留。"""
+    tgt = tmp_path / "vault"
+    (tgt / "parent" / "subA").mkdir(parents=True)
+    (tgt / "parent" / "subA" / "a.md").write_text("x", encoding="utf-8")
+    (tgt / "parent" / "subA.md").write_text("x", encoding="utf-8")     # 同级 folder-note
+    (tgt / "parent" / "own.md").write_text("x", encoding="utf-8")
+    stale = bp.find_stale(tgt, "parent", {str(tgt / "parent" / "own.md")}, exclude={"subA"})
+    assert stale == []

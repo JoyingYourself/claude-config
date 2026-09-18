@@ -337,8 +337,13 @@ def find_stale(target: Path, project: str, planned: set[str],
         if r.is_dir():
             for p in r.rglob("*.md"):
                 rel = p.relative_to(r)
-                if rel.parts and rel.parts[0] in exclude:
-                    continue
+                # 被排除的子项目有两种落点:① 目录 `<sub>/…` ② folder-note 同级页 `<sub>.md`
+                if rel.parts:
+                    head = rel.parts[0]
+                    if head.endswith(".md"):
+                        head = head[:-3]
+                    if head in exclude:
+                        continue
                 if str(p) not in planned:
                     stale.append(str(p))
     sidecar = target / f"{project}.md"
