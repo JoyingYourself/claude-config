@@ -295,7 +295,7 @@ python3 scripts/build_pages.py --source <物理根> \
 ### 自检命令
 
 ```bash
-# 单元测试(72 用例;改造脚本后必跑)
+# 单元测试(97 用例,2026-09-23 实测;改造脚本后必跑)
 python3 -m pytest scripts/tests -q
 
 # 真实 vault 三方检测(只读)

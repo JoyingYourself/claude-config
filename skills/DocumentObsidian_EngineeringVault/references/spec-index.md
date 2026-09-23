@@ -60,5 +60,5 @@
 | `scripts/read_table.py` | 只读解析判定表 → JSON / 摘要 |
 | `scripts/check_drift.py` | 表 ↔ 笔记 ↔ 物理 **三方漂移检测** |
 | `scripts/build_pages.py` | **工程型建档生成器** —— 物理树 → vault 页(§3.1 全文件 1:1 映射 + §3.2/§3.2b 排除 + 树位护栏 + `stale` 残留报告) |
-| `scripts/tests/` | 上述三脚本的单元测试(**72 用例**;`python3 -m pytest scripts/tests -q`) |
+| `scripts/tests/` | 上述三脚本的单元测试(**97 用例**,2026-09-23 实测;`python3 -m pytest scripts/tests -q`) |
 | `reports/` | 脚本输出目录(**不是**源码目录,勿把产物写进 `scripts/`) |
