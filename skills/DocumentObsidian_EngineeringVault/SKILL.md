@@ -14,7 +14,7 @@ description: |
 |---|---|
 | **写入范围(双侧)** | vault 侧:**仅** `vault_JoyingYourself/01-工程维护/`;**物理侧:不设区域限制** |
 | **SSOT** | `~/AccumulatingWisdom/vault_JoyingYourself/01-工程维护/00-项目判定总表.md`(**只读**) |
-| **建档规格** | `~/AccumulatingWisdom/JoyingConsole/工程维护-笔记特征规格.md`(**唯一依据**) |
+| **建档规格** | `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/工程维护-笔记特征规格.md`(**唯一依据**) |
 | **不做的事** | 健康度计算(console 职责)· 改 console 状态 · 改判定表 · 处理研究型 |
 
 ---
@@ -50,7 +50,7 @@ description: |
 | # | 依赖 | 路径 | 缺失时 |
 |:--:|---|---|---|
 | 1 | **判定总表(SSOT)** | `~/AccumulatingWisdom/vault_JoyingYourself/01-工程维护/00-项目判定总表.md` | **停止**,报用户 —— 无 SSOT 不可工作 |
-| 2 | **笔记特征规格** | `~/AccumulatingWisdom/JoyingConsole/工程维护-笔记特征规格.md` | **停止**,报用户 —— 无规格禁建档 |
+| 2 | **笔记特征规格** | `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/工程维护-笔记特征规格.md` | **停止**,报用户 —— 无规格禁建档 |
 | 3 | Python ≥ 3.9 | — | 脚本降级为人工读表(慢,但仍可执行) |
 
 **输入格式**:用户以自然语言给**目标**(项目名 / "全量" / "查漂移")即可,无需结构化输入。
@@ -193,7 +193,7 @@ python3 scripts/build_pages.py --source <物理根> \
 |:--:|---|---|
 | ① | **落成自动检查** | `scripts/check_quality.py`(能脚本化的**一律**脚本化) —— 不要只写进文档靠自觉 |
 | ② | **写进规格** | `任务01-笔记特征规格.md` + `工程维护-笔记特征规格.md`(**两份逐字同步**) |
-| ③ | **记入踩坑台账** | `JoyingConsole/ATTENTION.md`(只增不删),写明**场景 / 根因 / ★规则 / 状态** |
+| ③ | **记入踩坑台账** | `JoyingConsole/v1.0.0架构设计/EngineeringVault/ATTENTION.md`(只增不删),写明**场景 / 根因 / ★规则 / 状态** |
 
 > **反例**:2026-09-18 尾斜杠问题,第一次只用「改脚本 + 写 ATTENTION」,没有自动检查 → 同一类问题在 vault 里留下 23 页存量,后来又要专门归一一次。
 > **正例**:断链审计的三形态解析 —— 误报 39 处后,把解析规则固化进脚本,后续每次终检自动覆盖。
@@ -287,10 +287,10 @@ python3 scripts/build_pages.py --source <物理根> \
 | 文档 | 角色 |
 |---|---|
 | `~/AccumulatingWisdom/vault_JoyingYourself/01-工程维护/00-项目判定总表.md` | ★ SSOT |
-| `~/AccumulatingWisdom/JoyingConsole/工程维护-笔记特征规格.md` | ★ 建档唯一规格 |
-| `~/AccumulatingWisdom/JoyingConsole/工程维护-操作要点.md` | 实操经验 + 易错点 |
-| `~/AccumulatingWisdom/JoyingConsole/工程维护-资产打开-ShellCommands手册.md` | 资产卡组件 |
-| `~/AccumulatingWisdom/JoyingConsole/HANDOFF.md` · `ATTENTION.md` | 红线 + 踩坑 |
+| `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/工程维护-笔记特征规格.md` | ★ 建档唯一规格 |
+| `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/工程维护-操作要点.md` | 实操经验 + 易错点 |
+| `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/工程维护-资产打开-ShellCommands手册.md` | 资产卡组件 |
+| `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/HANDOFF.md` · `ATTENTION.md` | 红线 + 踩坑 |
 
 ### 自检命令
 

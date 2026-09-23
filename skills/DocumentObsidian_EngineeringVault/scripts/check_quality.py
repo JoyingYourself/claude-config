@@ -9,15 +9,18 @@
    - 索引页(`asset: dir`)无镜像 = 规格允许,不计偏差
    - ★ NEW:卡片标题式样(研究型 `.html` 卡须 `<stem>(HTML)`,不得用描述性标题)
    - ★ NEW:同文件内 `_asset_path` 编码混排(半编码 / 全编码)检测
+   - ★ NEW:SKILL.md/references 引用的 `~/` 外部路径存在性(console 迁移类重构的防复犯,2026-09-23)
 """
 from __future__ import annotations
 import json, re, subprocess, sys, urllib.parse
+from datetime import date
 from collections import Counter
 from pathlib import Path
 
 VAULT = Path.home() / "AccumulatingWisdom/vault_JoyingYourself/01-工程维护"
 SK = Path.home() / ".claude/skills/DocumentObsidian_EngineeringVault"
-OUT = Path.home() / "AccumulatingWisdom/JoyingConsole/报告-步骤4-四项终检.md"
+CONSOLE_EV = Path.home() / "AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault"
+OUT = CONSOLE_EV / "报告-步骤4-四项终检.md"
 
 
 def resolve(raw: str) -> Path:
@@ -30,6 +33,10 @@ def resolve(raw: str) -> Path:
 
 
 def main() -> int:
+    if not OUT.parent.exists():
+        print(f"❌ 报告输出目录不存在:{OUT.parent}")
+        print("   console 工程目录可能又迁移了 —— 先更新本脚本 OUT 常量,再排查 SKILL.md/references 的路径引用。")
+        return 1
     pages = sorted(VAULT.rglob("*.md"))
     L = []
 
@@ -162,6 +169,29 @@ def main() -> int:
         L.append("> 注:**空 `__init__.py` 无 docstring ⇒ 无「功能句」属正确行为**(规格禁编造),已从偏差中剔除。")
     L.append("")
 
+    # ---------------- ⑤ skill 外部依赖路径(★ 防复犯:console 重构后旧路径静默失效) ----------------
+    # 2026-09-23:console 包入 v1.0.0架构设计/ 层后,SKILL.md/spec-index/check_quality 共 13 处旧路径失效
+    # (同类问题第二次发生,上一次是 0918 根目录迁入 EngineeringVault/)。
+    # 本节把「SKILL.md + references 引用的 ~/ 路径必须实测存在」固化为自动检查,同类问题今后由本节报警。
+    ext_missing, ext_total = [], 0
+    srcs = [SK / "SKILL.md"] + sorted((SK / "references").glob("*.md"))
+    for f in srcs:
+        if not f.exists():
+            continue
+        for raw in sorted(set(re.findall(r"`(~/[^`\s]+)`", f.read_text(encoding="utf-8")))):
+            if any(ch in raw for ch in "<>*…"):
+                continue  # 模板占位符(如 <树位>),非真实路径
+            ext_total += 1
+            if not Path(raw).expanduser().exists():
+                ext_missing.append((f.name, raw))
+    L += ["## ⑤ skill 外部依赖路径(SKILL.md / references 引用的 `~/` 路径)", "",
+          f"- 抽取引用 **{ext_total}** 条 · 实测失效 **{len(ext_missing)}** 条", ""]
+    for fname, x in ext_missing[:20]:
+        L.append(f"  - ❌ [{fname}] {x}")
+    if not ext_missing:
+        L.append("✅ **外部路径检查通过:SKILL.md/references 所引 `~/` 路径全部实测存在。**")
+    L.append("")
+
     # ---------------- 裁定 + 回填 ----------------
     L += ["## 待用户裁定", "",
           "| # | 事项 |", "|:--:|---|",
@@ -174,10 +204,10 @@ def main() -> int:
           "- [x] `任务分析-工程维护推进全景.md` §6.1 进度 + §6.4 执行结果 + §附会话记录",
           ""]
 
-    OUT.write_text("# 报告 · 步骤 4 四项终检(2026-09-18)\n\n"
+    OUT.write_text(f"# 报告 · 步骤 4 四项终检({date.today().isoformat()})\n\n"
                    + "\n".join(L), encoding="utf-8")
     print(f"✅ 报告落盘 {OUT}")
-    print(f"   覆盖缺 {len(miss)} · 质量断链 {len(bad)} · 漂移 0 · 规格偏差 {len(four_bad)}")
+    print(f"   覆盖缺 {len(miss)} · 质量断链 {len(bad)} · 漂移 0 · 规格偏差 {len(four_bad)} · 外部路径失效 {len(ext_missing)}")
     return 0
 
 

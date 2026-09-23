@@ -12,7 +12,7 @@
 | # | 文档 | 读什么 | 角色 |
 |:--:|---|---|---|
 | 1 | `~/AccumulatingWisdom/vault_JoyingYourself/01-工程维护/00-项目判定总表.md` | 全表(或用 `scripts/read_table.py` 解析) | ★ **SSOT** —— 决定"建哪些、按哪型、落哪" |
-| 2 | `~/AccumulatingWisdom/JoyingConsole/工程维护-笔记特征规格.md` | 全文 | ★ **建档唯一规格依据** —— 各型要建哪些页 |
+| 2 | `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/工程维护-笔记特征规格.md` | 全文 | ★ **建档唯一规格依据** —— 各型要建哪些页 |
 
 ---
 
@@ -20,10 +20,10 @@
 
 | # | 文档 | 何时读 | 读什么 |
 |:--:|---|---|---|
-| 3 | `~/AccumulatingWisdom/JoyingConsole/工程维护-操作要点.md` | 执行建档 / 维修前 | Ⅱ.4 建档流水线实操 · Ⅱ.5 易错点总清单 · Ⅱ.5b Claude-config 核查 |
-| 4 | `~/AccumulatingWisdom/JoyingConsole/工程维护-资产打开-ShellCommands手册.md` | 要写资产卡(打开链接)时 | 命令 id / URI 格式 / 字段 schema |
-| 5 | `~/AccumulatingWisdom/JoyingConsole/HANDOFF.md` | 涉及红线区 / 历史决策时 | 「🚫 交接红线」段 + 各轮决策记录 |
-| 6 | `~/AccumulatingWisdom/JoyingConsole/ATTENTION.md` | 动手改任何东西前 | 踩坑台账(只增不删) |
+| 3 | `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/工程维护-操作要点.md` | 执行建档 / 维修前 | Ⅱ.4 建档流水线实操 · Ⅱ.5 易错点总清单 · Ⅱ.5b Claude-config 核查 |
+| 4 | `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/工程维护-资产打开-ShellCommands手册.md` | 要写资产卡(打开链接)时 | 命令 id / URI 格式 / 字段 schema |
+| 5 | `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/HANDOFF.md` | 涉及红线区 / 历史决策时 | 「🚫 交接红线」段 + 各轮决策记录 |
+| 6 | `~/AccumulatingWisdom/JoyingConsole/v1.0.0架构设计/EngineeringVault/ATTENTION.md` | 动手改任何东西前 | 踩坑台账(只增不删) |
 
 ---
 
