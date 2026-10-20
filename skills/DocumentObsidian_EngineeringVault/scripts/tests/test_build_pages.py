@@ -351,6 +351,53 @@ def test_py_docstring_still_extracted(bp, tmp_path: Path):
     assert "跑批工具" in bp.extract_function_line(f)
 
 
+def test_py_raw_docstring_extracted(bp, tmp_path: Path):
+    """2026-10-20: raw 字符串 docstring(`r\"\"\"`)此前未被识别,整页功能句变成 import。"""
+    f = tmp_path / "m.py"
+    f.write_text('r"""原始字符串文档。"""\nimport os\n', encoding="utf-8")
+    assert "原始字符串文档" in bp.extract_function_line(f)
+
+
+def test_py_without_docstring_imports_yield_blank(bp, tmp_path: Path):
+    """无 docstring 的 .py 不得把 import/def 当功能句(规格 §3.3② 取不到就留空)。"""
+    f = tmp_path / "m.py"
+    f.write_text("import hashlib\nimport json\n\ndef main():\n    pass\n", encoding="utf-8")
+    assert bp.extract_function_line(f) == ""
+
+
+# ------------------------------------------------------------ 2026-10-20 凭据 / 审计范围
+# 事故背景: insight-mcp/token.txt、paperlib/api_key.txt 会被 1:1 映射进 vault;
+# Audit Concentration 的「含5把Key」文档可能随父项目重建被镜像。
+
+def test_secret_files_are_not_pageable(bp):
+    for name in ["token.txt", "api_key.txt", "api_keys.json", "credentials.json",
+                 ".env", ".env.local", "server.key", "cert.pem", "id_rsa",
+                 "some_secret_notes.md", "navshare 明细级使用说明(含5把Key).md"]:
+        assert bp.is_skip_name(name), f"{name} 应跳过"
+
+
+def test_normal_files_still_pageable(bp):
+    for name in ["server.py", "README.md", "config.json", "requirements.txt",
+                 ".env.example"]:
+        assert not bp.is_skip_name(name), f"{name} 不应跳过"
+
+
+def test_audit_report_files_are_not_pageable(bp):
+    for name in ["审计报告_navshare_20261014.md", "审计文档_navshare_20261014.md"]:
+        assert bp.is_skip_name(name), f"{name} 应跳过"
+
+
+def test_secret_and_audit_dirs_in_skip_dirs(bp):
+    assert "secrets" in bp.SKIP_DIRS
+    assert "Audit Concentration" in bp.SKIP_DIRS
+
+
+def test_codex_files_and_dirs_skipped(bp):
+    """2026-10-20: Codex/其他智能体所需文件不纳入维护范围。"""
+    assert bp.is_skip_name("AGENTS.md")
+    assert ".codex" in bp.SKIP_DIRS
+
+
 def test_sh_head_comment_still_extracted(bp, tmp_path: Path):
     f = tmp_path / "m.sh"
     f.write_text("#!/bin/bash\n# 启动脚本\nset -e\n", encoding="utf-8")

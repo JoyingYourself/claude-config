@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """三方漂移检测:判定总表 ↔ vault 笔记 ↔ 物理路径。
 
+物理路径存在性检查覆盖**所有声明了 `物理路径` 的行**(含 `是否项目=否`),
+不再只查建档型 —— `否` 行的改名/移动同样是漂移。
+
 模式 C(存量同步)的确定性检测器。**只读** —— 只报问题,不改任何文件;
 修复动作由 SKILL.md 定义的流程(客观选项制 + 用户勾选)驱动。
 
@@ -163,18 +166,29 @@ def check(
         if not ok:
             missing_page.append({"row": tag, "archive": archive})
 
-        if physical_check:
-            cands = expand_physical(item["physical"])
-            if not cands:
-                missing_physical.append(
-                    {"row": tag, "physical": item["physical"], "reason": "无匹配"}
-                )
-            else:
-                gone = [str(c) for c in cands if not c.exists()]
-                if gone:
+    # 物理存在性:检查**所有**声明了 `物理路径` 的行,而不只是建档型。
+    # `否` 行(容器 / 模块 / 数据 / 个人资料)同样可能因改名/移动而失效,
+    # 只在「是」行上检查会留下长期盲区(2026-10-20 事故)。
+    physical_checked = 0
+    if physical_check:
+        for sec in sections:
+            for row in sec["rows"]:
+                if is_empty(row["physical"]):
+                    continue
+                physical_checked += 1
+                tag = f"{sec['workarea']}#{row['n']} {row['name']}"
+                cands = expand_physical(row["physical"])
+                if not cands:
                     missing_physical.append(
-                        {"row": tag, "physical": item["physical"], "reason": "; ".join(gone)}
+                        {"row": tag, "physical": row["physical"], "reason": "无匹配"}
                     )
+                else:
+                    gone = [str(c) for c in cands if not c.exists()]
+                    if gone:
+                        missing_physical.append(
+                            {"row": tag, "physical": row["physical"],
+                             "reason": "; ".join(gone)}
+                        )
 
     duplicate_archive = [
         {"archive": a, "rows": owners} for a, owners in archive_owner.items() if len(owners) > 1
@@ -203,6 +217,7 @@ def check(
             "build": len(derived["build"]),
             "research": len(derived["research"]),
             "declared_pages": len(declared),
+            "physical_checked": physical_checked,
             "vault_pages": len(pages),
             "orphan_pages": len(buckets["orphan"]),
             "drift_total": drift_count,
@@ -226,7 +241,8 @@ def render(report: dict) -> str:
         f"表: {report['table']}\n"
         f"vault: {report['vault_root']}\n"
         f"行数 {c['rows']} · 建档型 {c['build']} · 研究型 {c['research']} · "
-        f"声明档案位 {c['declared_pages']} · vault 实有页 {c['vault_pages']}"
+        f"声明档案位 {c['declared_pages']} · 物理检查 {c['physical_checked']} 行 · "
+        f"vault 实有页 {c['vault_pages']}"
     )
     out.append("")
 

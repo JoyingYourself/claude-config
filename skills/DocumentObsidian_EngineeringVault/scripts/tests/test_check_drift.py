@@ -206,6 +206,47 @@ def test_check_physical_missing_and_present(cd, tmp_path):
     assert "good" not in missing
 
 
+def test_check_physical_checks_non_project_rows(cd, tmp_path):
+    """`否` 行同样必须校验物理路径。
+
+    2026-10-20 事故: W4/W5 的 `否` 行路径失效,因只查 build 行而长期隐形。
+    """
+    real = tmp_path / "real"
+    real.mkdir()
+    table = tmp_path / "00-项目判定总表.md"
+    table.write_text(
+        "## W1 · X\n\n> 物理根:`tmp` · **2 项**\n\n"
+        "| # | 项目 | 是否项目 | 类型 | 档案位 | 物理路径 |\n"
+        "|---|---|---|---|---|---|\n"
+        f"| 1 | good | 否 | — | — | {real} |\n"
+        f"| 2 | gone | 否 | — | — | {tmp_path / 'nope'} |\n",
+        encoding="utf-8",
+    )
+    vault = _mkvault(tmp_path, [])
+    report = cd.check(table, vault, physical_check=True)
+    missing = {m["row"].split()[-1] for m in report["missing_physical"]}
+    assert "gone" in missing
+    assert "good" not in missing
+    assert report["counts"]["physical_checked"] == 2
+    assert report["counts"]["drift_total"] >= 1
+
+
+def test_check_physical_skips_dash_rows(cd, tmp_path):
+    """`物理路径 = —` 的行不参与物理检查。"""
+    table = tmp_path / "00-项目判定总表.md"
+    table.write_text(
+        "## W1 · X\n\n> 物理根:`tmp` · **1 项**\n\n"
+        "| # | 项目 | 是否项目 | 类型 | 档案位 | 物理路径 |\n"
+        "|---|---|---|---|---|---|\n"
+        "| 1 | no-physical | 否 | — | — | — |\n",
+        encoding="utf-8",
+    )
+    vault = _mkvault(tmp_path, [])
+    report = cd.check(table, vault, physical_check=True)
+    assert report["missing_physical"] == []
+    assert report["counts"]["physical_checked"] == 0
+
+
 def test_check_counts_research_separately(cd, sample_table, tmp_path):
     """研究型不计入 build(走独立环节),但仍在 declared 集合里。"""
     vault = _mkvault(tmp_path, ["Alpha/research-a"])

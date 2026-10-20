@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import re
 import sys
@@ -36,7 +37,11 @@ PAGE_EXTS = {
     ".md", ".txt", ".rst",
 }
 # 点文件里少数有意义的(§3.2 配置)
-PAGE_DOTFILES = {".gitignore", ".gitattributes", ".editorconfig", ".env.example"}
+# 点文件里"值得建页"的白名单。
+# ⚠️ 2026-09-20 用户裁定: `.gitignore` **移出** —— 它是「关于项目的元信息」(定义什么算项目架构),
+#    **而非项目内容**;且各项目内容高度雷同、信息量趋近于零。
+#    (改此处的连带效果: 体检的「疑似缺页」自动归零,无需补丁)
+PAGE_DOTFILES = {".gitattributes", ".editorconfig", ".env.example"}
 
 # §3.2 ❌ 不建页(目录级)
 WALK_DOT_DIRS = {".claude"}   # 配置目录,须映射(§3.2 "配置"建页)
@@ -46,6 +51,8 @@ SKIP_DIRS = {
     "reports", "dist", "build", ".audit_reports", ".hex-skills",
     # §3.2b 第三方上游内容(用户 2026-09-18 裁定 A):依赖副本整体跳过
     "vendor", "site-packages", "bower_components",
+    # 2026-10-20: 凭据目录 / 部署项目审计路径 / Codex 配置不建页
+    "secrets", "Audit Concentration", ".codex",
 }
 
 # §3.2b 第三方上游仓库:目录根**同时**存在 LICENSE/COPYING 与下列清单文件之一
@@ -117,16 +124,39 @@ SKIP_SUFFIXES = {
     ".DS_Store",
 }
 # §3.2 点名的开发审计文件
-SKIP_NAMES = {"ARCHITECTURE_AUDIT.md"}
+SKIP_NAMES = {"ARCHITECTURE_AUDIT.md", "AGENTS.MD"}
 # ★ 用户 2026-09-18:「ARCHITECTURE_AUDIT.md 为审计产物,不进入档案。**任何** ARCHITECTURE_AUDIT.md 都不进」
 #   ⇒ 按**前缀**匹配,覆盖 ARCHITECTURE_AUDIT_v2.md / ARCHITECTURE_AUDIT_20260901.md 等变体。
-SKIP_NAME_PREFIXES = ("ARCHITECTURE_AUDIT",)
+SKIP_NAME_PREFIXES = ("ARCHITECTURE_AUDIT", "审计报告", "审计文档")
+# ★ 2026-10-20: 凭据文件不建页 —— 宁可漏映射,也不把密钥镜像进 vault。
+SECRET_NAMES = {
+    "token.txt", "token", "api_key.txt", "api_key.json", "api_keys.json",
+    "credentials.json", ".env", "id_rsa", "id_ed25519",
+}
+SECRET_SUFFIXES = {".pem", ".key", ".p12", ".pfx"}
 
 
 def is_skip_name(name: str) -> bool:
-    """§3.2:是否为「不建页」点名单里的文件名(含前缀变体)。"""
+    """§3.2:是否为「不建页」点名单里的文件名(含前缀变体 + 凭据文件)。"""
     up = name.upper()
-    return up in SKIP_NAMES or up.startswith(SKIP_NAME_PREFIXES)
+    if up in SKIP_NAMES or up.startswith(SKIP_NAME_PREFIXES):
+        return True
+    low = name.lower()
+    if low in SECRET_NAMES:
+        return True
+    if any(low.endswith(s) for s in SECRET_SUFFIXES):
+        return True
+    if low.startswith(".env") and not low.endswith(
+        (".example", ".sample", ".template")
+    ):
+        return True
+    if low.startswith(("id_rsa", "id_ed25519")):
+        return True
+    if any(m in low for m in ("secret", "_key.txt", "_keys.json")):
+        return True
+    if "含" in low and "key" in low:          # 中文审计/分发表,如「含5把Key」
+        return True
+    return False
 
 # §3.4 打开方式
 CMD_EDITOR = "wyoeow48fx"   # .md / .json / 配置
@@ -161,9 +191,16 @@ def extract_function_line(src: Path) -> str:
         return ""
 
     if src.suffix.lower() == ".py":
-        m = re.search(r'^\s*(?:"""|\'\'\')\s*(.+?)\s*(?:"""|\'\'\')', text, re.S | re.M)
+        # ★ 2026-10-20 加固:支持 raw/unicode 前缀(`r"""` / `R'''`),此前只认裸 `"""`,
+        #   导致 DuckDB_QueryTrans 7 页把 `import hashlib ...` 当成了功能句。
+        m = re.search(
+            r'^\s*(?:[rRuU]{0,2})?(?:"""|\'\'\')\s*(.+?)\s*(?:"""|\'\'\')',
+            text, re.S | re.M,
+        )
         if m:
             return " ".join(m.group(1).split())[:120]
+        # 无 docstring 的 .py:按规格「取不到就留空」,绝不退化成 import/def/pass。
+        return ""
     if src.suffix.lower() in {".sh", ".js", ".ts", ".sql"}:
         for line in text.splitlines():
             s = line.strip()
@@ -181,6 +218,14 @@ def extract_function_line(src: Path) -> str:
         if not s or s.startswith(("---", ">", "|", "```", "[", "#")):
             continue
         if s in ("{", "}", "[", "]", "(", ")", '"'):      # 结构化符号兜底
+            continue
+        # ★ 2026-10-20 加固:代码行不是「功能描述」——无 docstring 的 .py 不应把
+        #   `import xxx` / `def xxx` 当成功能句(规格 §3.3②:取不到就留空)。
+        if re.match(
+            r"^(?:import|from|def|class|try|except|finally|return|if|elif|else|"
+            r"for|while|with|@)\b",
+            s,
+        ):
             continue
         return s[:120]
     return ""
@@ -250,12 +295,95 @@ def render_file_page(project: str, src: Path) -> str:
     return "\n".join(["---", "type: file-mirror", "---", ""] + body)
 
 
+# ---------------------------------------------------------------- .gitignore(建页范围的单一真相)
+
+def load_gitignore(root: Path) -> list[tuple[str, bool]]:
+    """读 `<root>/.gitignore` → `[(pattern, negated)]`。
+
+    ★ 2026-09-20 用户裁定:「**`.gitignore` 是"什么算项目架构"的单一真相**」——
+      建页范围应与 git 跟踪范围一致,否则会出现「git 排除了、档案却要建页」的分叉。
+      (实测病例: WeeklyStreaming 的 `io/` 在 .gitignore 里被排除,`build_pages` 却仍计划
+       为它建 1101 页 ⇒ 体检报 1101 个"疑似缺页"的假阳性。)
+    ⚠️ 只实现工程维护生成的那类**简单规则**(目录/文件/通配/取反),
+      **不**实现完整 gitignore 语义(如 `**`、字符类)。够用即可,复杂规则请扩展此处。
+    """
+    gi = root / ".gitignore"
+    rules: list[tuple[str, bool]] = []
+    if not gi.is_file():
+        return rules
+    try:
+        # ★ 加固(2026-09-20): 用 utf-8-sig —— 若 .gitignore 带 BOM,utf-8 会把 \ufeff
+        #   留在**首行**里,导致第一条规则永远匹配不上(静默失效,最难查的那种)
+        text = gi.read_text(encoding="utf-8-sig", errors="ignore")
+    except (OSError, UnicodeError):
+        return rules
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        neg = line.startswith("!")
+        if neg:
+            line = line[1:].strip()
+        if line:
+            rules.append((line, neg))
+    return rules
+
+
+def gi_ignored(rel: str, name: str, rules: list[tuple[str, bool]]) -> bool:
+    """`rel` = 相对项目根的 POSIX 路径;`name` = 末段名。取反规则按**后出现者优先**。"""
+    hit = False
+    for pat, neg in rules:
+        p = pat.rstrip("/")
+        if not p:
+            continue
+        # ★ 加固(2026-09-20): git 的 `/foo` 表示**锚定项目根**。
+        #   原实现不剥前导 `/`,于是 `rel == "/foo"` 永假 ⇒ 该规则**静默失效**。
+        anchored = p.startswith("/")
+        if anchored:
+            p = p.lstrip("/")
+            if not p:
+                continue
+        try:
+            if anchored or "/" in p:
+                m = rel == p or rel.startswith(p + "/") or fnmatch.fnmatch(rel, p)
+            else:
+                m = name == p or fnmatch.fnmatch(name, p) or rel.startswith(p + "/")
+        except Exception:  # noqa: BLE001  畸形模式不该让整个建档崩掉
+            continue
+        if m:
+            hit = not neg
+    return hit
+
+
+def gi_ignored_multi(rel: str, name: str, scopes: list[tuple[str, list[tuple[str, bool]]]]) -> bool:
+    """**逐级** .gitignore 匹配(2026-09-20 加固)。
+
+    git 支持每一级目录各有一份 `.gitignore`,其模式**相对该目录**解释。
+    加固前只读**根级** ⇒ 子目录里的 .gitignore 被完全忽略(静默失效)。
+
+    `scopes` = `[(base_rel, rules)]`,`base_rel` 为 `""` 表示根。
+    取**最先命中**者(浅→深遍历) —— git 的完整语义还有"深层覆盖浅层"的取反规则,
+    本实现不追求完全等价(工程维护生成的都是根级 .gitignore,够用即可)。
+    """
+    for base, rules in scopes:
+        if not rules:
+            continue
+        if base and not (rel == base or rel.startswith(base + "/")):
+            continue                       # 该层规则不适用于这条路径
+        sub_rel = rel[len(base) + 1:] if base else rel
+        if gi_ignored(sub_rel, name, rules):
+            return True
+    return False
+
+
 # ---------------------------------------------------------------- 主逻辑
 
 def plan(source: Path, target: Path, project: str, exclude: set[str] | None = None,
          only_md: bool = False) -> dict:
     """扫描物理树 → 产出「要建哪些页」的计划(不写盘)。"""
     exclude = exclude or set()
+    # ★ 建页范围 = git 跟踪范围(见 load_gitignore 的说明)
+    gi_rules = load_gitignore(source)
     pages: list[dict] = []
     skipped_notes: dict[str, list[str]] = {}
     child_dirs: dict[str, list[str]] = {}     # tree → [子目录名]
@@ -267,8 +395,14 @@ def plan(source: Path, target: Path, project: str, exclude: set[str] | None = No
             name += "/"
         skipped_notes.setdefault(parent_tree, []).append(name)
 
-    def walk(d: Path, tree: str) -> None:
-        """tree = 相对物理根的目录路径('' = 项目根)。"""
+    def walk(d: Path, tree: str, scopes: list[tuple[str, list[tuple[str, bool]]]]) -> None:
+        """tree = 相对物理根的目录路径('' = 项目根)。
+
+        `scopes` = 从根到当前的各级 .gitignore(见 gi_ignored_multi)。
+        """
+        _local = load_gitignore(d)
+        if _local:
+            scopes = scopes + [(tree, _local)]
         try:
             entries = sorted(d.iterdir(), key=lambda p: (p.is_file(), p.name))
         except OSError as e:
@@ -290,7 +424,9 @@ def plan(source: Path, target: Path, project: str, exclude: set[str] | None = No
 
         for e in entries:
             if e.is_dir():
+                _rel = f"{tree}/{e.name}" if tree else e.name
                 if (e.name in SKIP_DIRS or e.name in exclude
+                        or gi_ignored_multi(_rel, e.name, scopes)  # ★ 与 .gitignore 对齐(逐级)
                         or e.is_symlink()                      # §3.2b 符号链接不跟随
                         or is_third_party_repo(e)              # §3.2b 第三方上游仓库
                         or is_env_dir(e)                       # §3.2b 虚拟环境/conda 环境
@@ -299,9 +435,13 @@ def plan(source: Path, target: Path, project: str, exclude: set[str] | None = No
                     note_skip(tree, e.name, is_dir=True)
                     continue
                 child_dirs.setdefault(tree, []).append(e.name)
-                walk(e, f"{tree}/{e.name}" if tree else e.name)
+                walk(e, f"{tree}/{e.name}" if tree else e.name, scopes)
             else:
                 if e.name == "README.md":
+                    continue
+                _rel = f"{tree}/{e.name}" if tree else e.name
+                if gi_ignored_multi(_rel, e.name, scopes):           # ★ 与 .gitignore 对齐(逐级)
+                    note_skip(tree, e.name)
                     continue
                 if not is_pageable(e, only_md):
                     note_skip(tree, e.name)
@@ -314,7 +454,7 @@ def plan(source: Path, target: Path, project: str, exclude: set[str] | None = No
                     "tree": tree,
                 })
 
-    walk(source, "")
+    walk(source, "", [("", gi_rules)] if gi_rules else [])
 
     # 「产出 0 页的子目录」= 纯数据目录 —— 在所属父页登记(§3.2:仅在父页登记一句)
     trees_with_pages = {pg["tree"] for pg in pages}
