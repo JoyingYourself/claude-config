@@ -452,15 +452,26 @@ trigger_patterns:
 ## [Net] 2026-08-20 — 数据源全挂:先 curl 直测区分"源挂 vs 代理/网络层"
 
 trigger_patterns:
-  tool_keywords: ["getproxies", "no_proxy", "7890"]
+  tool_keywords: ["getproxies", "no_proxy", "7897", "scutil"]
   file_patterns: ["*benchmark.py", "*ticker_daemon.py", "*nav_estimator.py", "*providers.py", "*deepseek_client.py", "*github_weekly.py", "*gov_weekly.py", "*discover.py"]
   mcp_servers: []
 
 > WHEN: Python 脚本/报告全部外部数据源(指数/行情/API)拉取失败,且浏览器/curl 正常
-> RULE: ① 先 curl 直测同一 URL——通 = 问题在 Python 网络层(优先查 macOS 系统代理残留),不通 = 数据源真挂。② 定位: `python3 -c "import urllib.request; print(urllib.request.getproxies())"` + `nc -z 127.0.0.1 7890` 探测残留代理端口。③ 修复: 代理健康自适应(socket 探测端口,死→ os.environ['no_proxy']='*',活→不动);探测端口已支持 `PROXY_PORT` 环境变量覆盖(默认 7890,2026-08-20 起 8 处补丁均为此版本,端口变更无需改代码)。urllib/requests/httpx 三库均读系统代理,no_proxy='*' 对三者生效(实测)。④ 常驻进程(daemon/server)启动时固化代理,补丁后必须重启;localhost 请求不受代理影响。⑤ 已带自适应补丁的文件: 定稿报告 common.py、看板 benchmark.py、market-data 双 daemon、vision-bridge providers.py、新闻周报 5 脚本 — 修改这些文件时勿破坏双态逻辑。
+> RULE: ① 先 curl 直测同一 URL——通 = 问题在 Python 网络层(优先查 macOS 系统代理残留),不通 = 数据源真挂。② 定位: `python3 -c "import urllib.request; print(urllib.request.getproxies())"` + `scutil --proxy | grep -E 'HTTPEnable|HTTPPort|HTTPSPort'` 读取当前代理端口(不要硬编码; Clash Verge 默认 7897, ClashX 时代为 7890)。③ 修复: 代理健康自适应(socket 探测端口,死→ os.environ['no_proxy']='*',活→不动);探测端口支持 `PROXY_PORT` 环境变量覆盖,默认应动态读取 `scutil --proxy` 的 HTTPPort(Verge 为 7897)。urllib/requests/httpx 三库均读系统代理,no_proxy='*' 对三者生效(实测)。④ 常驻进程(daemon/server)启动时固化代理,补丁后必须重启;localhost 请求不受代理影响。⑤ 已带自适应补丁的文件: 定稿报告 common.py、看板 benchmark.py、market-data 双 daemon、vision-bridge providers.py、新闻周报 5 脚本 — 修改这些文件时勿破坏双态逻辑。⑥ Clash Verge 开启 TUN 时,忽略系统代理的 App(libcurl/Node)也会被接管; 但仍需保留系统代理与 proxy guard,防止 Verge 退出后代理指向死端口。
 > TAGS: #网络 #代理 #macOS #排查流程
 
 
+
+## [Net] 2026-11-29 — ClashX→Verge 迁移: 节点 hosts 钉死会随 IP 轮换失效; 用 TLS 实测判断
+
+trigger_patterns:
+  tool_keywords: ["hosts", "apply-user-rules", "ClashX", "Clash Verge", "节点IP", "TLS", "s_client"]
+  file_patterns: ["*XSUS.yaml", "*clash_env.json", "*apply-user-rules.sh", "*clash-verge.yaml", "*profiles/*.yaml"]
+  mcp_servers: []
+
+> WHEN: 切换代理客户端/订阅更新后所有节点超时, 但节点域名可解析、TCP 可连
+> RULE: ① 先区分「TCP 可达」与「TLS 可用」: `nc -vz` 只证明 TCP; 用 `openssl s_client -connect <ip>:<port> -servername <sni>` 或 Python ssl 握手确认 TLS。② 对比 hosts 钉死 IP 与当前 DNS/DoH 返回值; 机场节点 IP 会轮换, 静态 hosts 钉死极易失效。③ ClashX 时代 `apply-user-rules.sh` 的 hosts 自动钉死只在订阅更新时刷新; 订阅域名失效时不再更新 → 必须加健康检查/定时刷新。④ Verge/mihomo 会优先使用 hosts 解析代理服务器域名; 修复后需重启 Verge 或重载 profile。⑤ 本次实例: 节点域名 `f533f9b2-...` 从 200.180.161.114 轮换到 .115, .114 TLS 超时、.115 TLS1.3 正常; 更新 hosts 后 Verge 恢复。
+> TAGS: #网络 #代理 #ClashX #Verge #hosts #节点IP轮换
 
 ## [Data] 2026-08-20b — 归档多个同名文件前必须检查目标冲突:mv 同名覆盖不可逆
 
